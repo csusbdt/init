@@ -3,6 +3,7 @@ window.log = (msg) => { console.log(msg); };
 window.assert = (condition, msg = "assertion failed") => { 
   if (!condition) {
     log(msg);
+    console.trace();
     throw new Error(msg);
   }
 };
@@ -89,9 +90,7 @@ window.pointer = (e, images) => {
     return pointer_context.getImageData(0, 0, 1, 1).data[3] !== 0;
 };
 
-export let audio = new AudioContext();
-
-window.play_bop = async (gain = .4) => {
+window.play_bop = (gain = .4) => {
   const oscillator  = audio.createOscillator();
   const gain_node   = audio.createGain();
   const start_time  = audio.currentTime;
@@ -113,11 +112,9 @@ window.play_bop = async (gain = .4) => {
   });
   oscillator.start(start_time);
   oscillator.stop(end_time);
-  await ended;
 };
 
-
-window.play_thud = async (gain = 0.6) => {
+window.play_thud = (gain = 0.6) => {
   const oscillator = audio.createOscillator();
   const gain_node  = audio.createGain();
   const start_time  = audio.currentTime;
@@ -138,18 +135,16 @@ window.play_thud = async (gain = 0.6) => {
   });
   oscillator.start(start_time);
   oscillator.stop(end_time);
-  await ended;
 };
 
 window.i_please_wait = null;
 
 window.load = async (urls) => {
   if (!Array.isArray(urls)) urls = [ urls ];
-  if (i_please_wait !== null) {
+  if (window.i_please_wait !== null) {
     clear_canvas();
     draw(i_please_wait);
   }
-  await artificial_delay(2.2); ////////////////////////////////////////////// remove
   return await Promise.all(urls.map(async url => {
     if (url.endsWith(".png")) {
       const image = new Image();
@@ -197,17 +192,21 @@ function handle_ended() {
 };
 
 c_music.prototype.start = async function() { // start from begining or from paused 
-  assert(this.time_started  === null);
-  assert(this.audio_buffer  !== null);
-  assert(this.buffer_source === null);
-  assert(this.offset + this.time_played <= this.duration);
-  log("will call acquire_wake_lock");
+  assert(this.time_started  === null, "time_started null in music.start");
+  assert(this.audio_buffer  !== null, "audio_buffer null in music.start");
+  if (this.buffer_source !== null) {
+    log("buffer_source !== null in music.start");
+    return;
+  };
+  assert(this.offset + this.time_played <= this.duration, "offset + time_played > duration in music.start");
+  //log("will call acquire_wake_lock");
 
   //is_music_playing = true;
   //await ensure_audio_clock_running();
   //await acquire_wake_lock();
 
-  log("called acquire_wake_lock");
+  //log("called acquire_wake_lock");
+  
   this.gain_node            = audio.createGain();
   this.gain_node.gain.value = this.gain;
   this.gain_node.connect(audio.destination);
@@ -236,7 +235,7 @@ c_music.prototype.time = function() {
 };
 
 c_music.prototype.stop = async function() {  // pause
-  assert(this.time_started !== null);
+  assert(this.time_started !== null, "time_started is null in music.stop");
   this.time_played += audio.currentTime - this.time_started;
   this.time_started = null;
   this.buffer_source.removeEventListener('ended', this.handle_ended);
@@ -251,7 +250,7 @@ c_music.prototype.stop = async function() {  // pause
 };
 
 c_music.prototype.set_gain = function(gain) {
-  assert(gain >= 0 && gain <= 1);
+  assert(gain >= 0 && gain <= 1, "bad gain value in set_gain");
   this.gain = gain;
   this.gain_node.gain.setTargetAtTime(gain, audio.currentTime, 0.015);
   return this;
@@ -261,25 +260,20 @@ window.create_music = (audio_buffer, on_ended, gain, offset, duration) => {
   return new c_music(audio_buffer, on_ended, gain, offset, duration);
 };
 
-let images = null;
-
-if (location.pathname === "/" || location.pathname === "/init/") {
-  images = [ "./images/touch_me.png", "./images/please_wait.png" ];
-} else {
-  images = [ "../images/touch_me.png", "../images/please_wait.png" ];
-}
-
-let i_touch_me = null;
-
-new Promise(async (resolve, reject) => {
-  [ i_touch_me, i_please_wait ] = await load(images);
-  await artificial_delay(2);  /////////////////////////////////////////////// remove
-  if (audio.state !== "running") {
-    clear_canvas();
-    draw(i_touch_me);
-  }
-  resolve();
-});
+//let i_touch_me = null;
+// await new Promise(async (resolve, reject) => {
+//   [ i_touch_me, i_please_wait ] = await load(images);
+//   await artificial_delay(1);  /////////////////////////////////////////////// remove
+//   draw(i_please_wait);
+//   await artificial_delay(1);  /////////////////////////////////////////////// remove
+//   if (audio.state !== "running") {
+//     draw(i_touch_me);
+//   } else {
+//     clear_canvas();
+//     draw(i_touch_me);
+//   }
+//   resolve();
+// });
 
 //////////////////////////////////////////////////////////////////////////////////
 //
@@ -289,9 +283,15 @@ new Promise(async (resolve, reject) => {
 
 let audio_loop_started = false;
 
-function start_audio_loop() {
+function start_audio_loop() {  
+  log("in start_audio_loop");
+  if (audio.state !== "running") {
+    log("returning from start_audio_loop without starting");
+    return;
+  }
   if (audio_loop_started) return;
   audio_loop_started = true;
+  log("audio_loop_started set to true");
   const buffer = audio.createBuffer(1, 1, audio.sampleRate);
   const source = audio.createBufferSource();
   source.buffer = buffer;
@@ -303,13 +303,74 @@ function start_audio_loop() {
   source.start();
 }
 
-document.addEventListener("pointerup", () => {
-  log("pointerup");
-  try { 
-    audio.resume();
-    if (!audio_loop_started) start_audio_loop();
-  } catch { log("resume threw error"); };
+let gate = null;
+//let watchdog_id = null;
+
+// const watchdog = () => {
+//   if (document.visibilityState === "visible") {
+    
+//   } else {
+//     if (audio.state !== "running") {
+      
+//     }
+//   } 
+// };
+
+if (audio.state === "running") {
+  start_audio_loop();
+} else {
+  gate = new Promise((resolve, reject) => {
+    const gate_id = setInterval(() => {
+      if (audio.state === "running") {
+        clearInterval(gate_id);
+        resolve();
+      }
+    }, 100);
+  });
+}
+
+window.addEventListener("pointerup", async () => {
+  log("pointerup in init.js");
+  setTimeout(async () => {
+    if (audio.state === "running") return;
+    try { 
+      await audio.resume();
+      log("audio.state after resume in pointerup handler: " + audio.state);
+      if (!audio_loop_started) start_audio_loop();
+    } catch { log("resume in pointerup handler threw error"); };
+  }, 0);
 }, { capture: true });
+
+let images = null;
+
+if (location.pathname === "/" || location.pathname === "/init/") {
+  images = [ "./images/touch_me.png", "./images/please_wait.png" ];
+} else {
+  images = [ "../images/touch_me.png", "../images/please_wait.png" ];
+}
+
+const [ i_touch_me, i_please_wait ] = await load(images);
+await artificial_delay(1.5);  /////////////////////////////////////////////// remove
+clear_canvas();
+if (audio.state === "running") draw(i_please_wait);
+else draw(i_touch_me);
+
+window.touch_me = false;
+
+// document.addEventListener("visibilitychange", () => {
+//   if (document.visibilityState === "visible") {
+//     if (audio.state !== "running") {
+//       clear_canvas();
+//       draw(i_touch_me);
+//       touch_me = true;
+//     }
+//   }
+// });
+
+if (gate !== null) {
+  await gate;
+  gate = null;
+}
 
 // TODO: move this to user code or omit altogether
 //
@@ -324,38 +385,33 @@ document.addEventListener("pointerup", () => {
 //   }
 // });
 
-setInterval(() => {
-  if (document.visibilityState === "visible" && audio.state !== "running") {
-    try { 
-      audio.resume();
-      if (!audio_loop_started) start_audio_loop();
-    } catch { log("resume threw error"); };
-  } else if (document.visibilityState === "hidden" && audio.state === "running") {
-    try { audio.suspend(); } catch { log("suspend threw error"); };
-  }
-}, 1000);
+// setInterval(() => {
+//   if (document.visibilityState === "visible" && audio.state !== "running") {
+//     try { 
+//       audio.resume();
+//       if (!audio_loop_started) start_audio_loop();
+//     } catch { log("resume threw error"); };
+//   } else if (document.visibilityState === "hidden" && audio.state === "running") {
+//     try { audio.suspend(); } catch { log("suspend threw error"); };
+//   }
+// }, 1000);
 
-if (audio.state !== "running") {
-  log("waiting for pointerup");
-  await new Promise((resolve, reject) => {
-    audio.addEventListener("statechange", () => {
-      if (audio.state === "running") {
-        resolve();
-      } else {
-        reject(audio.state);
-      }
-    }, { once: true });
-    audio.resume().catch(e => { log("resume failed"); });
-    if (!audio_loop_started) start_audio_loop();
-  });
-}
+// if (audio.state !== "running") {
+//   log("waiting for pointerup");
+//   await new Promise((resolve, reject) => {
+//     audio.addEventListener("statechange", () => {
+//       if (audio.state === "running") {
+//         resolve();
+//       } else {
+//         reject(audio.state);
+//       }
+//     }, { once: true });
+//     audio.resume().catch(e => { log("resume failed"); });
+//     if (!audio_loop_started) start_audio_loop();
+//   });
+// }
 
-log(audio.state);
-
-
-
-
-
+log("in init.js, audio.state = " + audio.state);
 
 /*
 

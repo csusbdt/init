@@ -1,6 +1,6 @@
-import "../init.js";
+await import("../init.js" + window.location.search);
 
-assert(audio.state === "running");
+assert(audio.state === "running", "audio not running at start of index.js");
 
 await artificial_delay(3);
 
@@ -10,12 +10,16 @@ const [ i_play_2, i_pause_2, audio_buffer ] = await load([
   "./el_capitan.mp3"
 ]);
 
+log("after asset loading")
+
 const on_end = () => {
   clear_canvas();
   draw(i_play_2);
 };
 
 const music = create_music(audio_buffer, on_end);
+
+log("after create_music")
 
 function update_canvas() {
   clear_canvas();
@@ -29,6 +33,10 @@ function update_canvas() {
 update_canvas();
 
 document.addEventListener("pointerup", e => {
+  if (touch_me) {
+    touch_me = false;
+    return;
+  }
   if (music.playing()) {
     if (pointer(e, i_pause_2)) {
       music.stop();

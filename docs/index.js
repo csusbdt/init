@@ -1,6 +1,6 @@
-import "./init.js";
+await import("../init.js" + window.location.search);
 
-assert(audio.state === "running");
+assert(audio.state === "running", "audio not running in index.js for " + location.pathname);
 
 await artificial_delay(3);
 

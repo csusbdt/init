@@ -187,8 +187,6 @@ function handle_ended() {
   this.time_started  = null;
   this.time_played   = 0;
   this.on_ended();
-  //is_music_playing = false;
-  //release_wake_lock();
 };
 
 c_music.prototype.start = async function() { // start from begining or from paused 
@@ -251,6 +249,54 @@ window.create_music = (audio_buffer, on_ended, gain, offset, duration) => {
 
 //////////////////////////////////////////////////////////////////////////////////
 //
+// wake lock
+//
+//////////////////////////////////////////////////////////////////////////////////
+
+let wakeLock = null;
+let shouldKeepAwake = false;
+
+async function acquireWakeLock() {
+  if (!("wakeLock" in navigator) || document.visibilityState !== "visible") {
+    return;
+  }
+
+  try {
+    // Prevent duplicate requests if already active
+    if (wakeLock && !wakeLock.released) return;
+
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => {
+      wakeLock = null;
+    });
+  } catch (err) {
+    // Fails if battery saver is active, permissions deny it, or tab isn't active
+    console.warn(`Wake lock failed (${err.name}): ${err.message}`);
+  }
+}
+
+window.enable_wake_lock = async function() {
+  shouldKeepAwake = true;
+  await acquireWakeLock();
+};
+
+window.disable_wake_lock = async function() {
+  shouldKeepAwake = false;
+  if (wakeLock) {
+    await wakeLock.release();
+    wakeLock = null;
+  }
+};
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && shouldKeepAwake) {
+    acquireWakeLock();
+  }
+});
+
+
+//////////////////////////////////////////////////////////////////////////////////
+//
 // app state
 //
 //////////////////////////////////////////////////////////////////////////////////
@@ -258,14 +304,9 @@ window.create_music = (audio_buffer, on_ended, gain, offset, duration) => {
 let audio_loop_started = false;
 
 function start_audio_loop() {
-  log("in start_audio_loop");
-  if (audio.state !== "running") {
-    log("returning from start_audio_loop without starting");
-    return;
-  }
+  if (audio.state !== "running") return;
   if (audio_loop_started) return;
   audio_loop_started = true;
-  log("audio_loop_started set to true");
   const buffer = audio.createBuffer(1, 1, audio.sampleRate);
   const source = audio.createBufferSource();
   source.buffer = buffer;
@@ -292,33 +333,6 @@ if (audio.state === "running") {
   });
 }
 
-window.on_touch_me = () => {
-  clear_canvas();
-  
-};
-
-window.addEventListener("pointerup", async () => {
-  // if (audio.state !== "running") {
-  //   clear_canvas();
-  //   if (i_touch_me !== null) draw(i_touch_me);
-  // }
-  setTimeout(async () => {
-    if (audio.state === "running") return;
-    try { 
-      clear_canvas();
-//      if (i_touch_me !== null) draw(i_touch_me);
-      await audio.resume();
-      if (!audio_loop_started) start_audio_loop();
-      if (on_touch_me !== null) {
-        on_touch_me();
-      // } else {
-      //   clear_canvas();
-      //   if (i_please_wait !== null) draw(i_please_wait);        
-      }
-    } catch { log("resume in pointerup handler threw error"); };
-  }, 0);
-}, { capture: true });
-
 let images = null;
 
 if (location.pathname === "/" || location.pathname === "/init/") {
@@ -327,156 +341,37 @@ if (location.pathname === "/" || location.pathname === "/init/") {
   images = [ "../images/touch_me.png", "../images/please_wait.png" ];
 }
 
-const [ i_touch_me, i_please_wait ] = await load(images);
-await artificial_delay(1.5);  /////////////////////////////////////////////// remove
-clear_canvas();
-if (audio.state === "running") draw(i_please_wait);
-else draw(i_touch_me);
+let i_touch_me = null;
+window.i_please_wait = null;
 
-window.touch_me = false;
+[ i_touch_me, i_please_wait ] = await load(images);
 
-// document.addEventListener("visibilitychange", () => {
-//   if (document.visibilityState === "visible") {
-//     if (audio.state !== "running") {
-//       clear_canvas();
-//       draw(i_touch_me);
-//       touch_me = true;
-//     }
-//   }
-// });
+let on_touch_me = null;
 
-if (gate !== null) {
-  await gate;
-  gate = null;
+window.addEventListener("pointerup", async () => {
+  if (audio.state === "running") return;
+  try { 
+    await audio.resume();
+    if (!audio_loop_started) start_audio_loop();
+    if (on_touch_me !== null) {
+      on_touch_me();
+    }
+  } catch { log("resume in pointerup handler threw error"); };
+}, { capture: true });
+
+if (audio.state !== "running") {
+  draw(i_touch_me);
+  await new Promise((resolve, reject) => {
+    on_touch_me = resolve;
+  });
 }
 
-// audio.addEventListener("statechange", () => {
-//   if (audio.state !== "running") {
-//       clear_canvas();
-//       draw(i_touch_me);
-//   }
-// });
 
-// const watchdog = () => {
-//   if (document.visibilityState === "visible") {
-//     if (audio.state !== "running") {
-//       clear_canvas();
-//       draw(i_touch_me);
-//     }
-//   } 
-  // else {
-  //   if (audio.state === "running") {
-  //     try {
-  //       audio.suspend();
-  //       clear_canvas();
-  //     } catch (e) {}
-  //   }
-  // } 
-//};
-
-//const watchdog_id = setInterval(watchdog, 1000);
-
-
-// TODO: move this to user code or omit altogether
-//
-// audio.addEventListener("statechange", () => {
-//   log("statechange to " + audio.state);
-//   if (audio.state === "running") {
-//     // start loop
-//   } else if (audio.state === "closed") {
-//     throw new Error("audio closed");
-//   } else {
-//     // stop loop
-//   }
-// });
-
-// setInterval(() => {
-//   if (document.visibilityState === "visible" && audio.state !== "running") {
-//     try { 
-//       audio.resume();
-//       if (!audio_loop_started) start_audio_loop();
-//     } catch { log("resume threw error"); };
-//   } else if (document.visibilityState === "hidden" && audio.state === "running") {
-//     try { audio.suspend(); } catch { log("suspend threw error"); };
-//   }
-// }, 1000);
-
-// if (audio.state !== "running") {
-//   log("waiting for pointerup");
-//   await new Promise((resolve, reject) => {
-//     audio.addEventListener("statechange", () => {
-//       if (audio.state === "running") {
-//         resolve();
-//       } else {
-//         reject(audio.state);
-//       }
-//     }, { once: true });
-//     audio.resume().catch(e => { log("resume failed"); });
-//     if (!audio_loop_started) start_audio_loop();
-//   });
-// }
-
-log("in init.js, audio.state = " + audio.state);
 
 /*
 
 //window.ac = new AbortController();
 
-
-// window.want_lock  = false;
-// window.want_loop  = false;
-// window.want_audio = false;
-
-// let watchdog_id    = null;
-// let starting_audio = false;
-
-
-// function start_watchdog() {
-//   log("start_watchdog, state === " + document.visibilityState);
-//   if (watchdog_id === null) {
-//     watchdog();
-//     watchdog_id = setInterval(watchdog, 1000);
-//   }
-// }
-
-// function stop_watchdog() {
-//   log("stop_watchdog, state === " + document.visibilityState);
-//   if (watchdog_id !== null) {
-//     clearInterval(watchdog_id);
-//     watchdog_id = null;
-//   }
-// }
-
-// // runs before bfcache freeze or navigation:
-// window.addEventListener("pagehide", () => {
-//   stop_watchdog();
-//   //stopAnimationLoop();
-//   // releaseWakeLock();
-//   // if (audioCtx.state === "running") {
-//   //   audioCtx.suspend().catch(() => {});
-//   // }
-// });
-
-// // runs on initial page load and bfcache restoration:
-// window.addEventListener("pageshow", () => {
-//   start_watchdog();
-//   // if (!isUserPaused && document.visibilityState === "visible") {
-//   //   if (wantsWakeLock && wakeLock === null) requestWakeLock();
-//   //   if (audioCtx.state !== "running") {
-//   //     audioCtx.resume().catch(() => {});
-//   //     play_bop(0);
-//   //   }
-//   //   startAnimationLoop();
-//   // }
-// });
-
-
-/*
-///////////////////////////////////////////////////////////////////////////////
-//
-// app state management
-//
-///////////////////////////////////////////////////////////////////////////////
 
 // ============================================================================
 // 1. STATE & AUDIO CONTEXT INITIALIZATION

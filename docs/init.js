@@ -199,14 +199,6 @@ c_music.prototype.start = async function() { // start from begining or from paus
     return;
   };
   assert(this.offset + this.time_played <= this.duration, "offset + time_played > duration in music.start");
-  //log("will call acquire_wake_lock");
-
-  //is_music_playing = true;
-  //await ensure_audio_clock_running();
-  //await acquire_wake_lock();
-
-  //log("called acquire_wake_lock");
-  
   this.gain_node            = audio.createGain();
   this.gain_node.gain.value = this.gain;
   this.gain_node.connect(audio.destination);
@@ -244,9 +236,6 @@ c_music.prototype.stop = async function() {  // pause
   this.gain_node.disconnect();
   this.buffer_source = null;
   this.gain_node     = null;
-
- // is_music_playing = false;
-  //await release_wake_lock();
 };
 
 c_music.prototype.set_gain = function(gain) {
@@ -260,21 +249,6 @@ window.create_music = (audio_buffer, on_ended, gain, offset, duration) => {
   return new c_music(audio_buffer, on_ended, gain, offset, duration);
 };
 
-//let i_touch_me = null;
-// await new Promise(async (resolve, reject) => {
-//   [ i_touch_me, i_please_wait ] = await load(images);
-//   await artificial_delay(1);  /////////////////////////////////////////////// remove
-//   draw(i_please_wait);
-//   await artificial_delay(1);  /////////////////////////////////////////////// remove
-//   if (audio.state !== "running") {
-//     draw(i_touch_me);
-//   } else {
-//     clear_canvas();
-//     draw(i_touch_me);
-//   }
-//   resolve();
-// });
-
 //////////////////////////////////////////////////////////////////////////////////
 //
 // app state
@@ -283,7 +257,7 @@ window.create_music = (audio_buffer, on_ended, gain, offset, duration) => {
 
 let audio_loop_started = false;
 
-function start_audio_loop() {  
+function start_audio_loop() {
   log("in start_audio_loop");
   if (audio.state !== "running") {
     log("returning from start_audio_loop without starting");
@@ -304,17 +278,6 @@ function start_audio_loop() {
 }
 
 let gate = null;
-//let watchdog_id = null;
-
-// const watchdog = () => {
-//   if (document.visibilityState === "visible") {
-    
-//   } else {
-//     if (audio.state !== "running") {
-      
-//     }
-//   } 
-// };
 
 if (audio.state === "running") {
   start_audio_loop();
@@ -329,14 +292,29 @@ if (audio.state === "running") {
   });
 }
 
+window.on_touch_me = () => {
+  clear_canvas();
+  
+};
+
 window.addEventListener("pointerup", async () => {
-  log("pointerup in init.js");
+  // if (audio.state !== "running") {
+  //   clear_canvas();
+  //   if (i_touch_me !== null) draw(i_touch_me);
+  // }
   setTimeout(async () => {
     if (audio.state === "running") return;
     try { 
+      clear_canvas();
+//      if (i_touch_me !== null) draw(i_touch_me);
       await audio.resume();
-      log("audio.state after resume in pointerup handler: " + audio.state);
       if (!audio_loop_started) start_audio_loop();
+      if (on_touch_me !== null) {
+        on_touch_me();
+      // } else {
+      //   clear_canvas();
+      //   if (i_please_wait !== null) draw(i_please_wait);        
+      }
     } catch { log("resume in pointerup handler threw error"); };
   }, 0);
 }, { capture: true });
@@ -371,6 +349,33 @@ if (gate !== null) {
   await gate;
   gate = null;
 }
+
+// audio.addEventListener("statechange", () => {
+//   if (audio.state !== "running") {
+//       clear_canvas();
+//       draw(i_touch_me);
+//   }
+// });
+
+// const watchdog = () => {
+//   if (document.visibilityState === "visible") {
+//     if (audio.state !== "running") {
+//       clear_canvas();
+//       draw(i_touch_me);
+//     }
+//   } 
+  // else {
+  //   if (audio.state === "running") {
+  //     try {
+  //       audio.suspend();
+  //       clear_canvas();
+  //     } catch (e) {}
+  //   }
+  // } 
+//};
+
+//const watchdog_id = setInterval(watchdog, 1000);
+
 
 // TODO: move this to user code or omit altogether
 //

@@ -10,7 +10,7 @@ const [ i_play_2, i_pause_2, audio_buffer ] = await load([
   "./el_capitan.mp3"
 ]);
 
-log("after asset loading")
+log("after asset loading");
 
 const on_end = () => {
   clear_canvas();
@@ -19,18 +19,28 @@ const on_end = () => {
 
 const music = create_music(audio_buffer, on_end);
 
-log("after create_music")
+log("after create_music");
 
-function update_canvas() {
+const update_canvas = () => {
   clear_canvas();
   if (music.playing()) {
     draw(i_pause_2);
   } else {
     draw(i_play_2);
   }
-}
+};
 
 update_canvas();
+
+window.on_touch_me = update_canvas;
+
+window.addEventListener("pageshow", () => {
+  log("pageshow " + audio.state);
+  if (audio.state !== "running") {
+      clear_canvas();
+      draw(i_touch_me);
+  }
+});
 
 document.addEventListener("pointerup", e => {
   if (touch_me) {

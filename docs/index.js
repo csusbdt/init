@@ -1,8 +1,6 @@
-await import("../init.js" + window.location.search);
+await import("./init.js" + window.location.search);
 
 assert(audio.state === "running", "audio not running in index.js for " + location.pathname);
-
-await artificial_delay(3);
 
 const [ i_el_capitan ] = await load([ "./images/el_capitan.png" ]);
 

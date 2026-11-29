@@ -1,4 +1,3 @@
-import "../state.js";
 await import("../init.js" + window.location.search);
 
 assert(audio.state === "running", "audio not running at start of index.js");
@@ -59,8 +58,7 @@ update_canvas();
 
 const update_volume = _ => {
   music.set_gain(Math.pow(vol_i / vols.length, 2));
-  //sfx_gain_node  = Math.pow(vol_i / vols.length * max_play_bop_gain, 2);
-  //sfx_gain_node = Math.pow(vol_i / vols.length * max_play_thud_gain, 2);
+  set("vol_i", vol_i);
 };
 
 update_volume();
@@ -69,34 +67,42 @@ document.addEventListener("pointerup", e => {
   if (pointer(e, i_back)) {
     ac.abort();
     play_bop().then(() => goto("../"));
+    return;
   }
-  else if (vol_i < vols.length - 1 && pointer(e, i_vol_up)) {
-    play_bop();
-    ++vol_i;
-    set("vol_i", vol_i);
-    update_volume();
-    update_canvas();
+  if (vol_i < vols.length - 1) {
+    if (pointer(e, i_vol_up)) {
+      play_bop();
+      ++vol_i;
+      update_volume();
+      update_canvas();
+      return;
+    }
   }
-  else if (vol_i > 0 && pointer(e, i_vol_dn)) {
-    play_bop();
-    --vol_i;
-    set("vol_i", vol_i);
-    update_volume();
-    update_canvas();
+  if (vol_i > 0) {
+    if (pointer(e, i_vol_dn)) {
+      play_bop();
+      --vol_i;
+      update_volume();
+      update_canvas();
+      return;
+    }
   }
-  else if (music.playing() && pointer(e, i_pause_2)) {
-    play_bop();
-    music.stop();
-    disable_wake_lock();
-    update_canvas();
-    update_canvas();
-  } else if (!music.playing() && pointer(e, i_play_2)) {
-    play_bop();
-    enable_wake_lock();
-    music.start();
-    update_canvas();
+  if (music.playing()) {
+    if (pointer(e, i_pause_2)) {
+      play_bop();
+      music.stop();
+      disable_wake_lock();
+      update_canvas();
+      return;
+    }
+  } else {
+    if (pointer(e, i_play_2)) {
+      play_bop();
+      enable_wake_lock();
+      music.start();
+      update_canvas();
+      return;
+    }
   }
-  else {
-    play_thud();
-  }
+  play_thud();
 }, { signal: ac.signal });

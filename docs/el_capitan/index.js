@@ -1,18 +1,17 @@
 await import("../init.js" + window.location.search);
 
-assert(audio.state === "running", "audio not running at start of index.js");
-
 clear_canvas();
 draw(i_please_wait);
 
 const [ 
   audio_buffer, 
-  i_back, 
+  i_back, i_sfx,
   i_play_2, i_pause_2, i_vol_up, i_vol_dn,
   i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6
 ] = await load([
   "./el_capitan.mp3"     ,
   "./images/back.png"    ,
+  "./images/one.png"     ,
   "./images/play_2.png"  ,
   "./images/pause_2.png" ,
   "./images/vol_up.png"  ,
@@ -27,23 +26,17 @@ const [
 ]);
 
 const vols = [ i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6 ];
-
 let vol_i = null;
-
 if (get("vol_i") === null) {
-  vol_i = Math.floor(vols.length / 2); // TODO: get/set global volume
+  vol_i = Math.floor(vols.length / 2);
   set("vol_i", vol_i);
 }
 vol_i = get("vol_i");
 
-const on_end = () => {
-  update_canvas();
-  disable_wake_lock();
-};
-
 const update_canvas = () => {
   clear_canvas();
   draw(i_back);
+  draw(i_sfx);
   draw(vols[vol_i]);
   if (music.playing()) {
     draw(i_pause_2);
@@ -52,9 +45,10 @@ const update_canvas = () => {
   }
 };
 
-const music = create_music(audio_buffer, on_end);
-
-update_canvas();
+const music = create_music(audio_buffer, () => {
+  update_canvas();
+  disable_wake_lock();
+});
 
 const update_volume = _ => {
   music.set_gain(Math.pow(vol_i / vols.length, 2));
@@ -63,10 +57,28 @@ const update_volume = _ => {
 
 update_volume();
 
-document.addEventListener("pointerup", e => {
+const start = () => {
+  update_canvas();
+  document.addEventListener("pointerup", control, { signal: ac.signal });
+};
+
+const stop = () => {
+  document.removeEventListener("pointerup", control);
+};
+
+const control = async e => {
   if (pointer(e, i_back)) {
     ac.abort();
     play_bop().then(() => goto("../"));
+    return;
+  }
+  if (pointer(e, i_sfx)) {
+    play_bop();
+    clear_canvas();
+    draw(i_please_wait);
+    stop();
+    const { default: start_audio } = await import("../audio.js" + window.location.search);
+    start_audio(start);
     return;
   }
   if (vol_i < vols.length - 1) {
@@ -105,4 +117,6 @@ document.addEventListener("pointerup", e => {
     }
   }
   play_thud();
-}, { signal: ac.signal });
+};
+
+start();

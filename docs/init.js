@@ -43,13 +43,13 @@ window.get_page = (page) => {
 	return page in state ? state[page] : null;
 };
 
-window.get = (key) => {
-	const page = window.location.pathname;
-	if (page in state && key in state[page]) {
-		return state[page][key];
-	} else {
-		return null;
-	}
+window.get = key => {
+  const page = window.location.pathname;
+  if (page in state && key in state[page]) {
+	return state[page][key];
+  } else {
+    return null;
+  }
 };
 
 window.set = (key, value = true) => {

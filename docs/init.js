@@ -1,3 +1,5 @@
+window.ac = new AbortController();
+
 window.log = (msg) => { console.log(msg); };
 
 window.assert = (condition, msg = "assertion failed") => { 
@@ -15,7 +17,7 @@ window.artificial_delay = async t => {
   });
 };
 
-window.go_to = page => {
+window.goto = page => {
   log("go_to " + page);
   if (location.pathname.indexOf("/init") === 0) {
     location = "https://csusbdt.github.io/init/" + page + location.search;
@@ -90,7 +92,16 @@ window.pointer = (e, images) => {
     return pointer_context.getImageData(0, 0, 1, 1).data[3] !== 0;
 };
 
-window.play_bop = (gain = .4) => {
+window.music_gain_node = audio.createGain();
+window.sfx_gain_node   = audio.createGain();
+music_gain_node .connect(audio.destination);
+sfx_gain_node   .connect(audio.destination);
+
+window.set_music_gain = gain => {
+  
+}
+
+window.play_bop = async (gain = .4) => {
   const oscillator  = audio.createOscillator();
   const gain_node   = audio.createGain();
   const start_time  = audio.currentTime;
@@ -102,7 +113,7 @@ window.play_bop = (gain = .4) => {
   gain_node.gain.setValueAtTime(gain, start_time + 0.03);
   gain_node.gain.exponentialRampToValueAtTime(0.0001, end_time);
   oscillator.connect(gain_node);
-  gain_node.connect(audio.destination);
+  gain_node.connect(sfx_gain_node);
   const ended = new Promise(resolve => {
     oscillator.addEventListener("ended", e => {
       oscillator.disconnect();
@@ -112,9 +123,10 @@ window.play_bop = (gain = .4) => {
   });
   oscillator.start(start_time);
   oscillator.stop(end_time);
+  await ended;
 };
 
-window.play_thud = (gain = 0.6) => {
+window.play_thud = async (gain = 0.6) => {
   const oscillator = audio.createOscillator();
   const gain_node  = audio.createGain();
   const start_time  = audio.currentTime;
@@ -125,7 +137,7 @@ window.play_thud = (gain = 0.6) => {
   gain_node.gain.setValueAtTime(gain, start_time);
   gain_node.gain.exponentialRampToValueAtTime(0.001, end_time);
   oscillator.connect(gain_node);
-  gain_node.connect(audio.destination);
+  gain_node.connect(sfx_gain_node);
   const ended = new Promise(resolve => {
     oscillator.addEventListener("ended", e => {
       oscillator.disconnect();
@@ -135,6 +147,7 @@ window.play_thud = (gain = 0.6) => {
   });
   oscillator.start(start_time);
   oscillator.stop(end_time);
+  await ended;
 };
 
 window.i_please_wait = null;
@@ -167,7 +180,7 @@ window.load = async (urls) => {
 //
 //////////////////////////////////////////////////////////////////////////////////
 
-function c_music(audio_buffer, on_ended = _ => {}, gain = 0.8, offset = 0, duration = null) {
+function c_music(audio_buffer, on_ended = _ => {}, gain = 1.0, offset = 0, duration = null) {
   this.audio_buffer         = audio_buffer;
   this.on_ended             = on_ended;
   this.gain                 = gain;
@@ -199,7 +212,7 @@ c_music.prototype.start = async function() { // start from begining or from paus
   assert(this.offset + this.time_played <= this.duration, "offset + time_played > duration in music.start");
   this.gain_node            = audio.createGain();
   this.gain_node.gain.value = this.gain;
-  this.gain_node.connect(audio.destination);
+  this.gain_node.connect(music_gain_node);
   this.buffer_source = audio.createBufferSource();
   this.handle_ended = handle_ended.bind(this);
   this.buffer_source.addEventListener(
@@ -239,7 +252,9 @@ c_music.prototype.stop = async function() {  // pause
 c_music.prototype.set_gain = function(gain) {
   assert(gain >= 0 && gain <= 1, "bad gain value in set_gain");
   this.gain = gain;
-  this.gain_node.gain.setTargetAtTime(gain, audio.currentTime, 0.015);
+  if (this.gain_node !== null) {
+    this.gain_node.gain.setTargetAtTime(this.gain, audio.currentTime, 0.015);
+  }
   return this;
 };
 
@@ -276,11 +291,13 @@ async function acquireWakeLock() {
 }
 
 window.enable_wake_lock = async function() {
+  log("enable_wake_lock");
   shouldKeepAwake = true;
   await acquireWakeLock();
 };
 
 window.disable_wake_lock = async function() {
+  log("disable_wake_lock");
   shouldKeepAwake = false;
   if (wakeLock) {
     await wakeLock.release();
@@ -292,7 +309,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && shouldKeepAwake) {
     acquireWakeLock();
   }
-});
+}, { signal: ac.signal });
 
 
 //////////////////////////////////////////////////////////////////////////////////
@@ -357,7 +374,7 @@ window.addEventListener("pointerup", async () => {
       on_touch_me();
     }
   } catch { log("resume in pointerup handler threw error"); };
-}, { capture: true });
+}, { capture: true, signal: ac.signal });
 
 if (audio.state !== "running") {
   draw(i_touch_me);
@@ -365,386 +382,3 @@ if (audio.state !== "running") {
     on_touch_me = resolve;
   });
 }
-
-
-
-/*
-
-//window.ac = new AbortController();
-
-
-// ============================================================================
-// 1. STATE & AUDIO CONTEXT INITIALIZATION
-// ============================================================================
-const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-const audioCtx = new AudioCtxClass();
-
-let loopId = null;
-let watchdogId = null;
-let previousHeartbeat = 0;
-
-let isUserPaused = true;     // Starts paused until user initiates playback
-let wakeLock = null;
-let wantsWakeLock = false;
-let isRequestingLock = false;
-
-window.loop = null;
-
-// ============================================================================
-// 2. SCREEN WAKE LOCK MANAGEMENT
-// ============================================================================
-async function requestWakeLock() {
-  if (!("wakeLock" in navigator)) return;
-  if (!wantsWakeLock || wakeLock !== null || isRequestingLock) return;
-  if (document.visibilityState !== "visible") return;
-
-  isRequestingLock = true;
-  try {
-    const sentinel = await navigator.wakeLock.request("screen");
-    wakeLock = sentinel;
-
-    sentinel.addEventListener("release", () => {
-      if (wakeLock === sentinel) {
-        wakeLock = null;
-      }
-    });
-  } catch (err) {
-    // Silently ignore rejections (e.g., if OS requires a fresh user gesture)
-    wakeLock = null;
-  } finally {
-    isRequestingLock = false;
-  }
-}
-
-async function releaseWakeLock() {
-  if (wakeLock !== null) {
-    try {
-      await wakeLock.release();
-    } catch (err) {
-      // Ignore if already released by OS
-    }
-    wakeLock = null;
-  }
-}
-
-// ============================================================================
-// 3. ANIMATION LOOP (SYNCED TO AUDIO CLOCK)
-// ============================================================================
-function renderLoop(timestamp) {
-  // Immediately halt visual loop if audio stops advancing or page hides
-  if (audioCtx.state !== "running" || document.visibilityState !== "visible" || isUserPaused) {
-    stopAnimationLoop();
-    return;
-  }
-
-  previousHeartbeat = performance.now();
-
-  // --- YOUR VISUAL RENDERING / SYNC LOGIC USING audioCtx.currentTime GOES HERE ---
-  if (window.loop) loop(audioCtx.currentTime);
-  
-  loopId = requestAnimationFrame(renderLoop);
-}
-
-function startAnimationLoop() {
-  if (loopId !== null || isUserPaused) return;
-  if (document.visibilityState !== "visible" || audioCtx.state !== "running") return;
-
-  previousHeartbeat = performance.now();
-  loopId = requestAnimationFrame(renderLoop);
-}
-
-function stopAnimationLoop() {
-  if (loopId !== null) {
-    cancelAnimationFrame(loopId);
-    loopId = null;
-  }
-}
-
-// ============================================================================
-// 4. WATCHDOG FALLBACK
-// ============================================================================
-function runWatchdogTick() {
-  try {
-    if (document.visibilityState !== "visible" || isUserPaused) return;
-
-    // 1. Re-acquire wake lock if OS silently dropped it
-    if (wantsWakeLock && wakeLock === null) {
-      requestWakeLock();
-    }
-
-    // 2. Recover AudioContext if interrupted/suspended by OS
-    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
-      audioCtx.resume().catch(() => {});
-      play_bop(0);
-      return; // 'statechange' listener will trigger startAnimationLoop()
-    }
-
-    // 3. Restart rAF loop if audio is running but visual frames stalled (>500ms)
-    if (audioCtx.state === "running") {
-      const timeSinceLastFrame = performance.now() - previousHeartbeat;
-      const isStalled = loopId === null || timeSinceLastFrame > 500;
-
-      if (isStalled) {
-        stopAnimationLoop();
-        startAnimationLoop();
-      }
-    }
-  } catch (err) {
-    // Prevent unexpected errors from aborting recovery logic
-  }
-}
-
-function startWatchdog() {
-  if (watchdogId !== null) return;
-  watchdogId = setInterval(runWatchdogTick, 1000);
-  runWatchdogTick(); // Run an immediate check
-}
-
-function stopWatchdog() {
-  if (watchdogId !== null) {
-    clearInterval(watchdogId);
-    watchdogId = null;
-  }
-}
-
-window.start_watchdog = () => {
-//  return startSession();
-  return startWatchdog();
-};
-
-// ============================================================================
-// 5. PLAY / PAUSE CONTROLS (CALL THESE FROM YOUR UI HANDLERS)
-// ============================================================================
-async function startSession() {
-  isUserPaused = false;
-  wantsWakeLock = true;
-
-  startWatchdog();
-
-  // Synchronous gesture unlock & recovery
-  const tasks = [];
-  if (audioCtx.state !== "running") {
-    tasks.push(audioCtx.resume().catch(() => {}));
-  }
-  if (wakeLock === null) {
-    tasks.push(requestWakeLock());
-  }
-
-  await Promise.all(tasks);
-  startAnimationLoop();
-}
-
-async function pauseSession() {
-  isUserPaused = true;
-  wantsWakeLock = false;
-
-  stopAnimationLoop();
-
-  const tasks = [releaseWakeLock()];
-  if (audioCtx.state === "running") {
-    tasks.push(audioCtx.suspend().catch(() => {}));
-  }
-
-  await Promise.all(tasks);
-}
-
-// ============================================================================
-// 6. LIFECYCLE & GESTURE RECOVERY LISTENERS
-// ============================================================================
-// React immediately when AudioContext transitions to/from 'running'
-audioCtx.addEventListener("statechange", () => {
-  if (audioCtx.state === "running" && !isUserPaused && document.visibilityState === "visible") {
-    startAnimationLoop();
-  } else {
-    stopAnimationLoop();
-  }
-});
-
-// Handle tab switching and screen wake
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") {
-    startWatchdog();
-    if (!isUserPaused) {
-      if (wantsWakeLock && wakeLock === null) requestWakeLock();
-      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
-        audioCtx.resume().catch(() => {});
-      }
-      startAnimationLoop();
-    }
-  } else {
-    stopAnimationLoop();
-  }
-});
-
-// Clean teardown before bfcache freeze or navigation
-window.addEventListener("pagehide", () => {
-  stopWatchdog();
-  stopAnimationLoop();
-  releaseWakeLock();
-  if (audioCtx.state === "running") {
-    audioCtx.suspend().catch(() => {});
-  }
-});
-
-// Unified initialization for both initial page load and bfcache restoration
-window.addEventListener("pageshow", () => {
-  startWatchdog();
-  if (!isUserPaused && document.visibilityState === "visible") {
-    if (wantsWakeLock && wakeLock === null) requestWakeLock();
-    if (audioCtx.state !== "running") {
-      audioCtx.resume().catch(() => {});
-      play_bop(0);
-    }
-    startAnimationLoop();
-  }
-});
-
-// Gesture fallback: recovers audio & wakeLock on next tap if OS blocked background resume
-document.addEventListener("pointerup", () => {
-  if (!isUserPaused && document.visibilityState === "visible") {
-    if (audioCtx.state !== "running") {
-      audioCtx.resume().catch(() => {});
-      play_bop(0);
-    }
-    if (wantsWakeLock && wakeLock === null) {
-      requestWakeLock();
-    }
-    startAnimationLoop();
-  }
-}, { capture: true });
-
-
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// canvas
-//
-///////////////////////////////////////////////////////////////////////////////
-
-
-window.dirty = false;
-
-window.addEventListener('resize', () => { 
-  window.dirty = true; 
-}, { signal: ac.signal });
-
-
-window.loop = null;
-
-window.start_session = async () => {
-//  return startSession();
-  return startWatchdog();
-};
-
-
-window.go_to = page => {
-  if (location.pathname.indexOf("/webcomics") === 0) {
-    location = "https://csusbdt.github.io/webcomics/" + page + location.search;
-  } else {
-    location = page + location.search;
-  }
-};
-
-///////////////////////////////////////////////////////////////////////////////////
-//
-// animation
-//
-///////////////////////////////////////////////////////////////////////////////////
-
-const updatables       = [];
-const drawables        = [];
-const touchables       = [];
-
-window.g_z_index       = 10;   // default z-index for ordering draw operations
-window.g_delay         = 1/8;  // default duration of a c_delay instance
-window.g_duration      = 1/8;  // default duration of a frame of animation
-window.g_start_touches = null; // If not null, called when touchables are cleared.
-
-
-
-window.add_drawable = function(o) {
-  assert('z_index' in o, "missing z_index in add_drawable");
-  if (drawables.includes(o)) return;
-  dirty = true;
-  for (let i = drawables.length; i > 0; --i) {
-    if (o.z_index >= drawables[i - 1].z_index) {
-      drawables.splice(i, 0, o);
-      return;
-    }
-  }
-  drawables.unshift(o);
-};
-
-// window.g_clear_drawables = function() {
-// 	g_drawables.length = 0;
-// 	g_dirty = true;
-// };
-
-window.remove_drawable = function(o) {
-  const i = drawables.indexOf(o);
-  if (i !== -1) {
-    drawables.splice(i, 1);
-    dirty = true;
-  }
-};
-
-window.add_updatable = function(o) {
-  if (updatables.includes(o)) return;
-  updatables.push(o);
-};
-
-window.remove_updatable = function(o) {
-  const i = updatables.indexOf(o);
-  if (i !== -1) {
-    updatables.splice(i, 1);
-  }
-};
-
-window.add_touchable = function(o) {
-  if (touchables.includes(o)) return;
-  touchables.push(o);
-};
-
-// window.g_unshift_touchable = function(o) {
-// 	touchables.unshift(o);
-// };
-
-window.clear_touchables = function() {
-  touchables.length = 0;
-};
-
-window.remove_touchable = function(o) {
-  const i = touchables.indexOf(o);
-  if (i !== -1) {
-    touchables.splice(i, 1);
-  }
-};
-
-window.stop_stop_sets = function(...stop_sets) {
-	stop_sets.forEach(stop_set => {
-		stop_set.forEach(o => {
-			if (typeof(o) !== 'function') o.stop();
-		});
-	});
-};
-
-window.start_start_sets = function(...start_sets) {
-	start_sets.forEach(start_set => {
-		start_set.forEach(o => {
-			if (typeof(o) === 'function') {
-				o();
-			} else if ('play' in o) {
-				o.play();
-			} else {
-				o.start();
-			}
-		});
-	});
-};
-
-await wait_for_pointer_up();
-
-clear_canvas();
-draw(i_please_wait);
-
-*/

@@ -28,7 +28,8 @@ const [
 ]);
 
 const vols = [ i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6 ];
-let vol_i = get("vol_i", 3);
+let vol_i  = get("vol_i", 3);
+const music_gain = () => Math.pow(vol_i / vols.length, 2);
 
 const update_canvas = () => {
   clear_canvas();
@@ -46,13 +47,11 @@ const update_canvas = () => {
 const music = create_music(audio_buffer, () => {
   update_canvas();
   disable_wake_lock();
-});
-
-music.set_looping(get("music_looping", false));
+}, music_gain(), get("music_looping"));
 
 const update_volume = _ => {
-  music.set_gain(Math.pow(vol_i / vols.length, 2));
   set("vol_i", vol_i);
+  music.set_gain(Math.pow(vol_i / vols.length, 2));
 };
 
 update_volume();
@@ -84,6 +83,7 @@ const control = async e => {
   if (get("music_looping")) {
     if (pointer(e, i_looping_on)) {
       set("music_looping", false);
+      music.set_looping(false);
       update_canvas();
       play_bop();
       return;
@@ -91,6 +91,7 @@ const control = async e => {
   } else {
     if (pointer(e, i_looping_off)) {
       set("music_looping", true);
+      music.set_looping(true);
       update_canvas();
       play_bop();
       return;

@@ -255,7 +255,7 @@ window.load = async (urls) => {
 //
 //////////////////////////////////////////////////////////////////////////////////
 
-function c_music(audio_buffer, on_ended = _ => {}, gain = 1.0) {
+function c_music(audio_buffer, on_ended = _ => {}, gain = 1.0, looping = false) {
   this.audio_buffer         = audio_buffer;
   this.on_ended             = on_ended;
   this.gain                 = gain;
@@ -263,7 +263,7 @@ function c_music(audio_buffer, on_ended = _ => {}, gain = 1.0) {
   this.buffer_source        = null;
   this.time_started         = null;
   this.time_played          = 0;
-  this.looping              = false;
+  this.looping              = looping;
 }
 
 c_music.prototype.set_looping = function(looping = true) {
@@ -271,6 +271,10 @@ c_music.prototype.set_looping = function(looping = true) {
   if (this.buffer_source !== null) {
     this.buffer_source.loop = looping;
   }
+};
+
+c_music.prototype.get_looping = function() {
+  return this.looping;
 };
 
 function handle_ended() {
@@ -300,7 +304,7 @@ c_music.prototype.start = async function() { // start from begining or from paus
   this.buffer_source.loop   = this.looping;
   this.buffer_source.buffer = this.audio_buffer;
   this.buffer_source.connect(this.gain_node);
-  this.buffer_source.start();
+  this.buffer_source.start(0, this.time_played);
   this.time_started = audio.currentTime;
 };
 
@@ -319,7 +323,8 @@ c_music.prototype.time = function() {
 
 c_music.prototype.stop = async function() {  // pause
   assert(this.time_started !== null, "time_started is null in music.stop");
-  this.time_played += audio.currentTime - this.time_started;
+  const elapsed = audio.currentTime - this.time_started;
+  this.time_played = (this.time_played + elapsed) % this.audio_buffer.duration;
   this.time_started = null;
   this.buffer_source.removeEventListener('ended', this.handle_ended);
   this.buffer_source.stop();
@@ -338,8 +343,8 @@ c_music.prototype.set_gain = function(gain) {
   return this;
 };
 
-window.create_music = (audio_buffer, on_ended, gain, offset, duration) => {
-  return new c_music(audio_buffer, on_ended, gain, offset, duration);
+window.create_music = (audio_buffer, on_ended, gain, looping) => {
+  return new c_music(audio_buffer, on_ended, gain, looping);
 };
 
 //////////////////////////////////////////////////////////////////////////////////

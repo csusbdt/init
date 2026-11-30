@@ -73,12 +73,12 @@ window.set = (key, value = true) => {
 	save_state();
 };
 
-window.goto = page => {
+window.goto = page => {  
   log("go_to " + page);
-  if (location.pathname.indexOf("/init") === 0) {
-    location = "https://csusbdt.github.io/init/" + page + location.search;
+  if (location.pathname.indexOf("/init/") === 0) {
+    location.href = "/init/" + page + "/" + location.search;
   } else {
-    location = page + location.search;
+    location.href = "/" + page + "/" + location.search;
   }
 };
 

@@ -14,9 +14,9 @@ draw(i_stars_and_stripes);
 
 document.addEventListener("pointerup", e => {
   if (pointer(e, i_el_capitan)) {
-    play_bop().then(() => goto("./el_capitan"));
+    play_bop().then(() => goto("el_capitan"));
   } else if (pointer(e, i_stars_and_stripes)) {
-    play_bop().then(() => goto("./stars_and_stripes"));
+    play_bop().then(() => goto("stars_and_stripes"));
   } else {
     play_thud();
   }

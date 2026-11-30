@@ -6,7 +6,7 @@ draw(i_please_wait);
 const [ 
   audio_buffer, 
   i_back, i_sfx, i_looping_on, i_looping_off,
-  i_play_2, i_pause_2, i_vol_up, i_vol_dn,
+  i_play, i_pause, i_vol_up, i_vol_dn,
   i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6
 ] = await load([
   "./el_capitan.mp3"         ,
@@ -14,8 +14,8 @@ const [
   "./images/sfx.png"         ,
   "./images/looping_on.png"  ,
   "./images/looping_off.png" ,
-  "./images/play_2.png"      ,
-  "./images/pause_2.png"     ,
+  "./images/play.png"      ,
+  "./images/pause.png"     ,
   "./images/vol_up.png"      ,
   "./images/vol_dn.png"      ,
   "./images/vol_0.png"       ,
@@ -37,9 +37,9 @@ const update_canvas = () => {
   draw(i_sfx);
   draw(vols[vol_i]);
   if (music.playing()) {
-    draw(i_pause_2);
+    draw(i_pause);
   } else {
-    draw(i_play_2);
+    draw(i_play);
   }
   get("music_looping") ? draw(i_looping_on) : draw(i_looping_off);
 };
@@ -68,7 +68,7 @@ const stop = () => {
 const control = async e => {
   if (pointer(e, i_back)) {
     ac.abort();
-    play_bop().then(() => goto("../"));
+    play_bop().then(() => goto(".."));
     return;
   }
   if (pointer(e, i_sfx)) {
@@ -116,7 +116,7 @@ const control = async e => {
     }
   }
   if (music.playing()) {
-    if (pointer(e, i_pause_2)) {
+    if (pointer(e, i_pause)) {
       play_bop();
       music.stop();
       disable_wake_lock();
@@ -124,7 +124,7 @@ const control = async e => {
       return;
     }
   } else {
-    if (pointer(e, i_play_2)) {
+    if (pointer(e, i_play)) {
       play_bop();
       enable_wake_lock();
       music.start();

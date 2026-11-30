@@ -9,7 +9,8 @@ draw(i_el_capitan);
 
 document.addEventListener("pointerup", e => {
   if (pointer(e, i_el_capitan)) {
-    goto("./el_capitan");
+    ac.abort();
+    play_bop().then(() => goto("./el_capitan"));
   } else {
     play_thud();
   }

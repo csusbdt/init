@@ -20,7 +20,11 @@ window.artificial_delay = async t => {
 let state = null;
 
 const initial_state = {
-	version: '0'
+  version          : '1',
+  gain_bop_i       : 2  ,
+  gain_bop_length  : 4  ,
+  gain_thud_i      : 2  ,
+  gain_thud_length : 4  
 };
 
 const save_state = _ => {
@@ -39,17 +43,27 @@ if (localStorage.getItem('init') === null) {
 	}
 }
 
-window.get_page = (page) => {
-	return page in state ? state[page] : null;
+window.app_get = (key, def) => {
+  if (!(key in state)) { state[key] = def; save_state(); }
+  return state[key];
 };
 
-window.get = key => {
+window.app_set = (key, value = true) => {
+  state[key] = value;
+  save_state();
+};
+
+window.get = (key, def) => {
   const page = window.location.pathname;
-  if (page in state && key in state[page]) {
-	return state[page][key];
-  } else {
-    return null;
+  if (!(page in state)) { 
+    state[page] = {};
+    state[page][key] = def;
+    save_state(); 
+  } else if (!(key in state[page])) {
+    state[page][key] = def;
+    save_state();
   }
+  return state[page][key];
 };
 
 window.set = (key, value = true) => {
@@ -139,16 +153,29 @@ window.sfx_gain_node   = audio.createGain();
 music_gain_node .connect(audio.destination);
 sfx_gain_node   .connect(audio.destination);
 
-window.set_music_gain = gain => {
-  
-}
+window.set_music_gain = (music_gain_i, music_gain_length) => {
+  app_set("music_gain_i"  , music_gain_i  );
+  app_set("music_gain_length", music_gain_length);
+  const music_gain = Math.pow(music_gain_i / music_gain_length, 2);
+  if (audio.state === "running") {
+    music_gain_node.gain.setTargetAtTime(music_gain, audio.currentTime, 0.015);
+  } else {
+    music_gain_node.gain.value = music_gain;
+  }
+};
 
-window.play_bop = async (gain = .4) => {
-  const oscillator  = audio.createOscillator();
-  const gain_node   = audio.createGain();
-  const start_time  = audio.currentTime;
-  const end_time    = start_time + 0.15;
-  oscillator.type  = 'sine'; 
+window.set_play_bop_gain = (gain_bop_i, gain_bop_length) => {
+  app_set("gain_bop_i"  , gain_bop_i);
+  app_set("gain_bop_length", gain_bop_length);
+};
+
+window.play_bop = async () => {
+  const gain         = Math.pow(app_get("gain_bop_i") / app_get("gain_bop_length"), 2);
+  const oscillator   = audio.createOscillator();
+  const gain_node    = audio.createGain();
+  const start_time   = audio.currentTime;
+  const end_time     = start_time + 0.15;
+  oscillator.type    = 'sine'; 
   oscillator.frequency.setValueAtTime(300, start_time);
   oscillator.frequency.exponentialRampToValueAtTime(900, end_time);
   gain_node.gain.setValueAtTime(gain, start_time);
@@ -168,12 +195,18 @@ window.play_bop = async (gain = .4) => {
   await ended;
 };
 
-window.play_thud = async (gain = 0.6) => {
-  const oscillator = audio.createOscillator();
-  const gain_node  = audio.createGain();
+window.set_play_thud_gain = (gain_thud_i, gain_thud_length) => {
+  app_set("gain_thud_i"      , gain_thud_i);
+  app_set("gain_thud_length" , gain_thud_length);
+};
+
+window.play_thud = async () => {
+  const gain        = Math.pow(app_get("gain_thud_i") / app_get("gain_thud_length"), 2);
+  const oscillator  = audio.createOscillator();
+  const gain_node   = audio.createGain();
   const start_time  = audio.currentTime;
   const end_time    = start_time + 0.15;	
-  oscillator.type  = 'sine';
+  oscillator.type   = 'sine';
   oscillator.frequency.setValueAtTime(130, start_time);
   oscillator.frequency.exponentialRampToValueAtTime(30, end_time);
   gain_node.gain.setValueAtTime(gain, start_time);
@@ -222,18 +255,23 @@ window.load = async (urls) => {
 //
 //////////////////////////////////////////////////////////////////////////////////
 
-function c_music(audio_buffer, on_ended = _ => {}, gain = 1.0, offset = 0, duration = null) {
+function c_music(audio_buffer, on_ended = _ => {}, gain = 1.0) {
   this.audio_buffer         = audio_buffer;
   this.on_ended             = on_ended;
   this.gain                 = gain;
-  this.offset               = offset;
-  if (duration === null) duration = audio_buffer.duration - offset;
-  this.duration             = duration;
   this.gain_node            = null;
   this.buffer_source        = null;
   this.time_started         = null;
   this.time_played          = 0;
+  this.looping              = false;
 }
+
+c_music.prototype.set_looping = function(looping = true) {
+  this.looping = looping;
+  if (this.buffer_source !== null) {
+    this.buffer_source.loop = looping;
+  }
+};
 
 function handle_ended() {
   this.gain_node.disconnect();
@@ -251,7 +289,6 @@ c_music.prototype.start = async function() { // start from begining or from paus
     log("buffer_source !== null in music.start");
     return;
   };
-  assert(this.offset + this.time_played <= this.duration, "offset + time_played > duration in music.start");
   this.gain_node            = audio.createGain();
   this.gain_node.gain.value = this.gain;
   this.gain_node.connect(music_gain_node);
@@ -260,9 +297,10 @@ c_music.prototype.start = async function() { // start from begining or from paus
   this.buffer_source.addEventListener(
     'ended', this.handle_ended
   );
+  this.buffer_source.loop   = this.looping;
   this.buffer_source.buffer = this.audio_buffer;
   this.buffer_source.connect(this.gain_node);
-  this.buffer_source.start(0, this.offset + this.time_played, this.duration - this.time_played);	  
+  this.buffer_source.start();
   this.time_started = audio.currentTime;
 };
 

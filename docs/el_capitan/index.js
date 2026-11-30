@@ -5,33 +5,30 @@ draw(i_please_wait);
 
 const [ 
   audio_buffer, 
-  i_back, i_sfx,
+  i_back, i_sfx, i_looping_on, i_looping_off,
   i_play_2, i_pause_2, i_vol_up, i_vol_dn,
   i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6
 ] = await load([
-  "./el_capitan.mp3"     ,
-  "./images/back.png"    ,
-  "./images/one.png"     ,
-  "./images/play_2.png"  ,
-  "./images/pause_2.png" ,
-  "./images/vol_up.png"  ,
-  "./images/vol_dn.png"  ,
-  "./images/vol_0.png"   ,
-  "./images/vol_1.png"   ,
-  "./images/vol_2.png"   ,
-  "./images/vol_3.png"   ,
-  "./images/vol_4.png"   ,
-  "./images/vol_5.png"   ,
+  "./el_capitan.mp3"         ,
+  "./images/back.png"        ,
+  "./images/sfx.png"         ,
+  "./images/looping_on.png"  ,
+  "./images/looping_off.png" ,
+  "./images/play_2.png"      ,
+  "./images/pause_2.png"     ,
+  "./images/vol_up.png"      ,
+  "./images/vol_dn.png"      ,
+  "./images/vol_0.png"       ,
+  "./images/vol_1.png"       ,
+  "./images/vol_2.png"       ,
+  "./images/vol_3.png"       ,
+  "./images/vol_4.png"       ,
+  "./images/vol_5.png"       ,
   "./images/vol_6.png"
 ]);
 
 const vols = [ i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6 ];
-let vol_i = null;
-if (get("vol_i") === null) {
-  vol_i = Math.floor(vols.length / 2);
-  set("vol_i", vol_i);
-}
-vol_i = get("vol_i");
+let vol_i = get("vol_i", 3);
 
 const update_canvas = () => {
   clear_canvas();
@@ -43,12 +40,15 @@ const update_canvas = () => {
   } else {
     draw(i_play_2);
   }
+  get("music_looping") ? draw(i_looping_on) : draw(i_looping_off);
 };
 
 const music = create_music(audio_buffer, () => {
   update_canvas();
   disable_wake_lock();
 });
+
+music.set_looping(get("music_looping", false));
 
 const update_volume = _ => {
   music.set_gain(Math.pow(vol_i / vols.length, 2));
@@ -80,6 +80,21 @@ const control = async e => {
     const { default: start_audio } = await import("../audio.js" + window.location.search);
     start_audio(start);
     return;
+  }
+  if (get("music_looping")) {
+    if (pointer(e, i_looping_on)) {
+      set("music_looping", false);
+      update_canvas();
+      play_bop();
+      return;
+    }
+  } else {
+    if (pointer(e, i_looping_off)) {
+      set("music_looping", true);
+      update_canvas();
+      play_bop();
+      return;
+    }
   }
   if (vol_i < vols.length - 1) {
     if (pointer(e, i_vol_up)) {

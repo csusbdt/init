@@ -73,8 +73,12 @@ window.set = (key, value = true) => {
 	save_state();
 };
 
+window.go_up = page => {  
+  //ac.abort();
+  location.href = "../" + location.search;
+};
+
 window.goto = page => {  
-  log("go_to " + page);
   //ac.abort();
   if (location.pathname.indexOf("/init/") === 0) {
     location.href = "/init/" + page + "/" + location.search;

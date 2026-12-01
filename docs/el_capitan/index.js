@@ -68,7 +68,7 @@ const stop = () => {
 const control = async e => {
   if (pointer(e, i_back)) {
     ac.abort();
-    play_bop().then(() => goto(".."));
+    play_bop().then(() => go_up());
     return;
   }
   if (pointer(e, i_sfx)) {

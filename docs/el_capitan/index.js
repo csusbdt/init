@@ -6,6 +6,7 @@ draw(i_please_wait);
 const [ 
   audio_buffer, 
   i_back, i_sfx, i_looping_on, i_looping_off,
+  i_about , i_about_0 , i_about_link ,
   i_play, i_pause, i_vol_up, i_vol_dn,
   i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6
 ] = await load([
@@ -14,8 +15,11 @@ const [
   "./images/sfx.png"         ,
   "./images/looping_on.png"  ,
   "./images/looping_off.png" ,
-  "./images/play.png"      ,
-  "./images/pause.png"     ,
+  "./images/about.png"       ,
+  "./images/about_0.png"     ,
+  "./images/about_link.png"  ,
+  "./images/play.png"        ,
+  "./images/pause.png"       ,
   "./images/vol_up.png"      ,
   "./images/vol_dn.png"      ,
   "./images/vol_0.png"       ,
@@ -42,6 +46,7 @@ const update_canvas = () => {
     draw(i_play);
   }
   get("music_looping") ? draw(i_looping_on) : draw(i_looping_off);
+  is_about ? draw(i_about_0) : draw(i_about);
 };
 
 const music = create_music(audio_buffer, () => {
@@ -65,7 +70,31 @@ const stop = () => {
   document.removeEventListener("pointerup", control);
 };
 
+let is_about = false;
+
 const control = async e => {
+  if (is_about) {
+    if (pointer(e, i_about_link)) {
+      window.open(
+        "https://www.marineband.marines.mil/Audio-Resources/The-Complete-Marches-of-John-Philip-Sousa/El-Capitan-March/", 
+        '_blank', 'noopener,noreferrer'
+      );
+      return;
+    }
+    if (pointer(e, i_about_0)) {
+      is_about = false;
+      play_bop();
+      update_canvas();
+      return;
+    }
+  } else {
+    if (pointer(e, i_about)) {
+      is_about = true;
+      play_bop();
+      update_canvas();
+      return;
+    }
+  }
   if (pointer(e, i_back)) {
     ac.abort();
     play_bop().then(() => go_up());

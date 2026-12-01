@@ -78,6 +78,7 @@ const control = async e => {
         "https://www.marineband.marines.mil/Audio-Resources/The-Complete-Marches-of-John-Philip-Sousa/The-Stars-and-Stripes-Forever-March/", 
         '_blank', 'noopener,noreferrer'
       );
+      return;
     }
     if (pointer(e, i_about_0)) {
       is_about = false;
@@ -98,15 +99,6 @@ const control = async e => {
     return;
   }
   if (pointer(e, i_menu)) {
-    play_bop();
-    clear_canvas();
-    draw(i_please_wait);
-    stop();
-    const { default: start_audio } = await import("../audio.js" + window.location.search);
-    start_audio(start);
-    return;
-  }
-  if (pointer(e, i_about)) {
     play_bop();
     clear_canvas();
     draw(i_please_wait);

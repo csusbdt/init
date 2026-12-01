@@ -65,7 +65,8 @@ update_volume();
 
 const start = () => {
   update_canvas();
-  document.addEventListener("pointerup", control, { signal: ac.signal });
+  document.addEventListener("pointerup", control);
+//  document.addEventListener("pointerup", control, { signal: ac.signal });
 };
 
 const stop = () => {
@@ -98,12 +99,10 @@ const control = async e => {
     }
   }
   if (pointer(e, i_back)) {
-    ac.abort();
     play_bop().then(() => go_up());
     return;
   }
   if (pointer(e, i_more)) {
-    ac.abort();
     play_bop().then(() => go_to("stars_and_stripes"));
     return;
   }

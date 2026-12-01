@@ -1,4 +1,16 @@
-window.ac = new AbortController();
+// In your vanilla JS UI module (only active on localhost)
+if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+  window.__TEST_UI_TARGETS__ = () => {
+    // Return normalized (0.0 to 1.0) or internal canvas coordinates of your interactive items
+    return interactiveItems.map(item => ({
+      id: item.id,
+      x: item.x + item.width / 2,
+      y: item.y + item.height / 2
+    }));
+  };
+}
+
+//window.ac = new AbortController();
 
 window.log = (msg) => { console.log(msg); };
 
@@ -74,21 +86,18 @@ window.set = (key, value = true) => {
 };
 
 window.go_up = page => {  
-  //ac.abort();
   location.href = "../" + location.search;
 };
 
 window.go_to = page => {  
-  //ac.abort();
   location.href = location.pathname + page + "/" + location.search;
-  // if (location.pathname.indexOf("/init/") === 0) {
-  //   location.href = "/init/" + page + "/" + location.search;
-  // } else {
-  //   location.href = "/" + page + "/" + location.search;
-  // }
 };
 
 window.audio = new AudioContext();
+
+if (location.hostname === 'localhost') {
+  window.__AUDIO_CTX__ = audio;
+}
 
 const canvas          = document.createElement('canvas');
 canvas.width          = 1920;
@@ -104,8 +113,9 @@ Object.assign(document.body.style, {
   display         : "flex"       ,
   justifyContent  : "center"     ,
   alignItems      : "center"     ,
-  minHeight       : "100vh"      ,
+  height          : "100dvh"     ,
   width           : "100vw"      ,
+  overflow        : "hidden"     ,
   boxSizing       : "border-box"
 });
   
@@ -113,7 +123,11 @@ Object.assign(canvas.style, {
   padding         : 0            ,
   margin          : 0            ,
   maxWidth        : "100%"       ,
-  maxHeight       : "100dvh"
+  maxHeight       : "100dvh"     ,
+  touchAction: "none"            ,
+  webkitUserSelect: "none"       ,
+  userSelect: "none"             ,
+  webkitTouchCallout: "none"
 });
 
 window.clear_canvas = () => {
@@ -128,10 +142,10 @@ window.draw = images => {
   images.forEach(image => canvas_context.drawImage(image, 0, 0));
 };
 
-const pointer_canvas  = document.createElement('canvas');
-pointer_canvas.width  = canvas.width;
-pointer_canvas.height = canvas.height;
-const pointer_context = pointer_canvas.getContext("2d", { willReadFrequently: true });
+const hit_canvas  = document.createElement('canvas');
+hit_canvas.width  = canvas.width;
+hit_canvas.height = canvas.height;
+const hit_context = hit_canvas.getContext("2d", { willReadFrequently: true });
 
 window.pointer = (e, images) => {
     if (!images) return false;
@@ -144,14 +158,14 @@ window.pointer = (e, images) => {
     if (srcX < 0 || srcY < 0 || srcX >= canvas.width || srcY >= canvas.height) {
         return false;
     }
-    pointer_context.clearRect(0, 0, 1, 1);
+    hit_context.clearRect(0, 0, 1, 1);
     for (let i = 0; i < images.length; ++i) {
         const img = images[i];
         if (!img) continue;
         // Sample just the 1x1 pixel at (srcX, srcY) into (0, 0)
-        pointer_context.drawImage(img, srcX, srcY, 1, 1, 0, 0, 1, 1);
+        hit_context.drawImage(img, srcX, srcY, 1, 1, 0, 0, 1, 1);
     }
-    return pointer_context.getImageData(0, 0, 1, 1).data[3] !== 0;
+    return hit_context.getImageData(0, 0, 1, 1).data[3] !== 0;
 };
 
 window.music_gain_node = audio.createGain();
@@ -402,7 +416,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && shouldKeepAwake) {
     acquireWakeLock();
   }
-}, { signal: ac.signal });
+});
+//}, { signal: ac.signal });
 
 
 //////////////////////////////////////////////////////////////////////////////////
@@ -467,7 +482,8 @@ window.addEventListener("pointerup", async () => {
       on_touch_me();
     }
   } catch { log("resume in pointerup handler threw error"); };
-}, { capture: true, signal: ac.signal });
+}, { capture: true });
+//}, { capture: true, signal: ac.signal });
 
 if (audio.state !== "running") {
   draw(i_touch_me);

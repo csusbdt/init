@@ -20,9 +20,12 @@ Characteristics
 notes:
 
 ~~~
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
 python -m http.server 8080 -d docs
 git reset --hard HEAD~1
 ffmpeg -i stars_and_stripes_forever_org.mp3 -ar 22050 stars_and_stripes_forever.mp3
+ffmpeg -i washington_post_1924_org.mp3 -ar 22050 washington_post_1924.mp3
 ~~~
 
+For console output on iPhone, go to chrome://inspect
 

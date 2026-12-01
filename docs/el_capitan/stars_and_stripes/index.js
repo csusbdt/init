@@ -62,7 +62,8 @@ set_music_gain(get("music_gain_i", 1));
 
 const start = () => {
   update_canvas();
-  document.addEventListener("pointerup", control, { signal: ac.signal });
+  document.addEventListener("pointerup", control);
+//  document.addEventListener("pointerup", control, { signal: ac.signal });
 };
 
 const stop = () => {

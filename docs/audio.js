@@ -1,8 +1,8 @@
 const p = name => {
   if (location.pathname.slice("/init/").length === 0) {
-    return "./images/audio/" + name + ".png";
+    return "/init/images/audio/" + name + ".png";
   } else {
-    return "../images/audio/" + name + ".png";
+    return "/images/audio/" + name + ".png";
   }
 };
 
@@ -66,7 +66,8 @@ const control = e => {
 
 const start = () => {
   update_canvas();
-  document.addEventListener("pointerup", control, { signal: ac.signal });
+  document.addEventListener("pointerup", control);
+//  document.addEventListener("pointerup", control, { signal: ac.signal });
 };
 
 const stop = () => {

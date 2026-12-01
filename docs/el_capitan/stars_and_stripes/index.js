@@ -1,4 +1,4 @@
-await import("../init.js" + window.location.search);
+await import("../../init.js" + window.location.search);
 
 clear_canvas();
 draw(i_please_wait);
@@ -103,7 +103,7 @@ const control = async e => {
     clear_canvas();
     draw(i_please_wait);
     stop();
-    const { default: start_audio } = await import("../audio.js" + window.location.search);
+    const { default: start_audio } = await import("../../audio.js" + window.location.search);
     start_audio(start);
     return;
   }

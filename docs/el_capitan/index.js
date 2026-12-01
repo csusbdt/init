@@ -4,14 +4,15 @@ clear_canvas();
 draw(i_please_wait);
 
 const [ 
-  audio_buffer, 
-  i_back, i_sfx, i_looping_on, i_looping_off,
+  audio_buffer,
+  i_back, i_more, i_sfx, i_looping_on, i_looping_off,
   i_about , i_about_0 , i_about_link ,
   i_play, i_pause, i_vol_up, i_vol_dn,
   i_vol_0, i_vol_1, i_vol_2, i_vol_3, i_vol_4, i_vol_5, i_vol_6
 ] = await load([
   "./el_capitan.mp3"         ,
   "./images/back.png"        ,
+  "./images/more.png"        ,
   "./images/sfx.png"         ,
   "./images/looping_on.png"  ,
   "./images/looping_off.png" ,
@@ -38,6 +39,7 @@ const music_gain = () => Math.pow(vol_i / vols.length, 2);
 const update_canvas = () => {
   clear_canvas();
   draw(i_back);
+  draw(i_more);
   draw(i_sfx);
   draw(vols[vol_i]);
   if (music.playing()) {
@@ -98,6 +100,11 @@ const control = async e => {
   if (pointer(e, i_back)) {
     ac.abort();
     play_bop().then(() => go_up());
+    return;
+  }
+  if (pointer(e, i_more)) {
+    ac.abort();
+    play_bop().then(() => go_to("stars_and_stripes"));
     return;
   }
   if (pointer(e, i_sfx)) {

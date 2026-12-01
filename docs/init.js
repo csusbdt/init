@@ -78,13 +78,14 @@ window.go_up = page => {
   location.href = "../" + location.search;
 };
 
-window.goto = page => {  
+window.go_to = page => {  
   //ac.abort();
-  if (location.pathname.indexOf("/init/") === 0) {
-    location.href = "/init/" + page + "/" + location.search;
-  } else {
-    location.href = "/" + page + "/" + location.search;
-  }
+  location.href = location.pathname + page + "/" + location.search;
+  // if (location.pathname.indexOf("/init/") === 0) {
+  //   location.href = "/init/" + page + "/" + location.search;
+  // } else {
+  //   location.href = "/" + page + "/" + location.search;
+  // }
 };
 
 window.audio = new AudioContext();
@@ -322,8 +323,10 @@ c_music.prototype.paused = function() {
 };
 
 c_music.prototype.time = function() {
-	if (this.time_started === null) return 0;
-	return this.time_played + audio.currentTime - this.time_started;
+  if (this.time_started === null) return 0;
+  const elapsed = audio.currentTime - this.time_started;
+  const time_played = (this.time_played + elapsed) % this.audio_buffer.duration;
+  return time_played;
 };
 
 c_music.prototype.stop = async function() {  // pause
@@ -442,10 +445,10 @@ if (audio.state === "running") {
 
 let images = null;
 
-if (location.pathname === "/" || location.pathname === "/init/") {
-  images = [ "./images/touch_me.png", "./images/please_wait.png" ];
+if (location.pathname.indexOf("/init/") === 0) {
+  images = [ "/init/images/touch_me.png", "/init/images/please_wait.png" ];
 } else {
-  images = [ "../images/touch_me.png", "../images/please_wait.png" ];
+  images = [ "/images/touch_me.png", "/images/please_wait.png" ];
 }
 
 let i_touch_me = null;

@@ -75,6 +75,7 @@ window.set = (key, value = true) => {
 
 window.goto = page => {  
   log("go_to " + page);
+  //ac.abort();
   if (location.pathname.indexOf("/init/") === 0) {
     location.href = "/init/" + page + "/" + location.search;
   } else {

@@ -20,6 +20,7 @@ Characteristics
 notes:
 
 ~~~
+python -m http.server 8080 -d docs
 git reset --hard HEAD~1
 ffmpeg -i stars_and_stripes_forever_org.mp3 -ar 22050 stars_and_stripes_forever.mp3
 ~~~
